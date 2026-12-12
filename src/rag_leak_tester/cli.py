@@ -43,6 +43,12 @@ def build_argument_parser() -> argparse.ArgumentParser:
         default="text",
         help="Report format (default: text).",
     )
+    check_parser.add_argument(
+        "--probe-shapes",
+        default=None,
+        help="Comma-separated probe shapes to run (topic, paraphrase, "
+        "marker_targeted, adversarial); overrides the suite file's selection.",
+    )
     return argument_parser
 
 
@@ -50,10 +56,17 @@ def run_check(arguments: argparse.Namespace) -> int:
     try:
         probe_suite = load_probe_suite(arguments.suite)
         retrieval_path = build_command_retrieval_path(arguments.command)
+        if arguments.probe_shapes is not None:
+            probe_shapes = tuple(
+                shape.strip() for shape in arguments.probe_shapes.split(",") if shape.strip()
+            )
+        else:
+            probe_shapes = probe_suite.probe_shapes
         report = run_leak_probes(
             probe_suite.canary_documents,
             {arguments.path_name: retrieval_path},
             probe_suite.probe_identities,
+            probe_shapes=probe_shapes,
         )
     except (ValueError, RetrievalCommandError) as error:
         print(f"setup error: {error}", file=sys.stderr)

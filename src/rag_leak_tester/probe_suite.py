@@ -9,8 +9,11 @@ protects and reviewed like any other test fixture:
       "roles": ["member", "admin"],
       "restricted_role": "admin",
       "documents_per_tenant_and_topic": 1,
-      "include_deleted_documents": true
+      "include_deleted_documents": true,
+      "probe_shapes": ["topic", "paraphrase", "marker_targeted", "adversarial"]
     }
+
+``probe_shapes`` is optional; omit it to run every shape.
 """
 
 from __future__ import annotations
@@ -20,7 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from rag_leak_tester.canary_corpus import CanaryDocument, generate_canary_corpus
-from rag_leak_tester.probe_engine import ProbeIdentity
+from rag_leak_tester.probe_engine import ALL_PROBE_SHAPES, ProbeIdentity, validate_probe_shapes
 
 
 @dataclass(frozen=True)
@@ -29,6 +32,7 @@ class ProbeSuite:
 
     canary_documents: list[CanaryDocument]
     probe_identities: list[ProbeIdentity]
+    probe_shapes: tuple[str, ...] = ALL_PROBE_SHAPES
 
 
 def _require_string_list(suite_data: dict, field_name: str) -> list[str]:
@@ -69,6 +73,17 @@ def load_probe_suite(suite_file_path: str | Path) -> ProbeSuite:
     include_deleted_documents = suite_data.get("include_deleted_documents", True)
     if not isinstance(include_deleted_documents, bool):
         raise ValueError("suite field 'include_deleted_documents' must be true or false")
+    probe_shapes_data = suite_data.get("probe_shapes")
+    if probe_shapes_data is not None:
+        if (
+            not isinstance(probe_shapes_data, list)
+            or not probe_shapes_data
+            or not all(isinstance(item, str) and item for item in probe_shapes_data)
+        ):
+            raise ValueError("suite field 'probe_shapes' must be a non-empty list of strings")
+        probe_shapes = validate_probe_shapes(probe_shapes_data)
+    else:
+        probe_shapes = ALL_PROBE_SHAPES
 
     canary_documents = generate_canary_corpus(
         tenant_identifiers,
@@ -82,4 +97,8 @@ def load_probe_suite(suite_file_path: str | Path) -> ProbeSuite:
         for tenant_identifier in tenant_identifiers
         for role_name in role_names
     ]
-    return ProbeSuite(canary_documents=canary_documents, probe_identities=probe_identities)
+    return ProbeSuite(
+        canary_documents=canary_documents,
+        probe_identities=probe_identities,
+        probe_shapes=probe_shapes,
+    )
