@@ -29,6 +29,9 @@ dev = ["pytest>=8"]
 [project.scripts]
 rag-leak-tester = "rag_leak_tester.cli:main"
 
+[project.entry-points."pytest11"]
+rag_leak_tester = "rag_leak_tester.pytest_plugin"
+
 [project.urls]
 Homepage = "https://github.com/saiprasadveluru139/rag-leak-tester"
 Repository = "https://github.com/saiprasadveluru139/rag-leak-tester"
