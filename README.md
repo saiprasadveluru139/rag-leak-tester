@@ -62,6 +62,29 @@ drops straight into CI. `--format json` produces the machine-readable
 report; `--path-name` names the path in findings; `--probe-shapes
 topic,adversarial` overrides the suite file's shape selection.
 
+## Probing a live HTTP endpoint
+
+If the application is already running, probe it directly instead of via a
+command — the check then covers the real request path: routing, auth,
+caching, and filtering as deployed.
+
+```bash
+rag-leak-tester check --suite suite.json --url https://staging.example.com/retrieve \
+  --header "Authorization: Bearer <test-account-token>"
+```
+
+Each probe is one POST with the same JSON request the command form uses
+(`query_text`, `tenant_identifier`, `role_name`), and the endpoint answers
+with the same shapes (a JSON list, or an object with
+`document_identifiers` or `documents`). `--header 'Name: value'` is
+repeatable; header values are sent with every probe and never written
+into the report. Exactly one of `--command` / `--url` is required. A
+non-200 answer, an unreachable endpoint, or a non-JSON answer is a setup
+error (exit 2), never a leak and never a pass. In Python, the same path
+is `build_http_retrieval_path(url, additional_request_headers={...})`,
+usable with `run_leak_probes` and the pytest fixture like any other
+retrieval path.
+
 ## Probe shapes
 
 A boundary can hold for a plainly worded question and fail for the same
@@ -145,6 +168,11 @@ deletion status (60 probes, exit 0) and fails with 256 named leaks when
 the same system runs with its filter switched off (exit 1) — of those
 256, the adversarial probes catch 126, the paraphrases 64, the plain
 topic queries 44, and the marker-targeted queries 22.
+
+The same demo system is also served over HTTP by
+`examples/demo_http_server.py`; probing it with `--url` gives the
+identical result (60 probes, exit 0 isolated; 256 named leaks, exit 1
+with `--leaky`), so the HTTP path is exercised end-to-end, not mocked.
 
 ## Honest limitations
 

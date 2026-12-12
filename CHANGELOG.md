@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.3.0 — 2026-12-12
+
+- HTTP retrieval path: a live application endpoint can now be probed
+  directly, with no local stand-in command. `build_http_retrieval_path`
+  POSTs each probe as a JSON body (`query_text`, `tenant_identifier`,
+  `role_name`) and accepts the same answer shapes as the command path (a
+  JSON list, or an object with `document_identifiers` or `documents`) —
+  the response parsing is one shared function, so the two paths cannot
+  drift apart. Non-200 answers, unreachable endpoints, and non-JSON or
+  unusable answers raise `RetrievalHttpError`, which the CLI reports as a
+  setup error (exit 2), never as a leak or a pass.
+- CLI: `check` accepts `--url <endpoint>` instead of `--command`, plus
+  repeatable `--header 'Name: value'` arguments for endpoints that need a
+  test-account credential or tenant header; header values are sent with
+  every probe and never written into the report. Exactly one of
+  `--command` / `--url` is required; `--header` without `--url`, a
+  malformed header, and a non-HTTP(S) URL are setup errors.
+- Runnable HTTP demo (`examples/demo_http_server.py`): the demo retrieval
+  system served over HTTP passes the same check (60 probes, exit 0) and
+  fails with the same 256 named leaks with its filter off (exit 1), so
+  the HTTP path is verified end-to-end against a real socket, not a mock.
+
 ## 0.2.0 — 2026-12-11
 
 - Paraphrase and adversarial probe shapes: every identity is now probed
