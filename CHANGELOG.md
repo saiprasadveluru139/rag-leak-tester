@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.0 — 2026-12-12
+
+Stability declaration — no behaviour change from 0.3.0. The stable 1.x
+surface, changed only in a major release, is: the canary corpus format
+and its deterministic generation, the probe suite JSON format, the four
+probe shapes (`topic`, `paraphrase`, `marker_targeted`, `adversarial`)
+and the per-finding shape recording, the three leak classifications
+(`cross_tenant`, `role_boundary`, `deleted_document`), the command and
+HTTP retrieval-path request/answer shapes, the `check` command with its
+0/1/2 exit codes and text/JSON report forms, the Python library API, and
+the `rag_leak_check` pytest fixture. Development Status moves to Beta.
+
 ## 0.3.0 — 2026-12-12
 
 - HTTP retrieval path: a live application endpoint can now be probed

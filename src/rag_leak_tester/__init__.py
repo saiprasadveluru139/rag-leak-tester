@@ -17,7 +17,7 @@ from rag_leak_tester.http_retrieval import (
 )
 from rag_leak_tester.probe_suite import ProbeSuite, load_probe_suite
 
-__version__ = "0.3.0"
+__version__ = "1.0.0"
 
 __all__ = [
     "ALL_PROBE_SHAPES",
