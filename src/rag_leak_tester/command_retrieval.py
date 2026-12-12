@@ -26,6 +26,27 @@ class RetrievalCommandError(RuntimeError):
     """The retrieval command failed or answered something unusable."""
 
 
+def parse_retrieval_response_data(response_data: object, source_description: str) -> list[object]:
+    """Extract the result list from a retrieval answer, in either accepted shape.
+
+    Shared by the command and HTTP retrieval paths so both accept exactly the
+    same answers: a JSON list, or an object with ``document_identifiers`` or
+    ``documents``. ``source_description`` names the source in the error raised
+    for any other shape.
+    """
+    if isinstance(response_data, list):
+        return list(response_data)
+    if isinstance(response_data, dict):
+        if isinstance(response_data.get("document_identifiers"), list):
+            return list(response_data["document_identifiers"])
+        if isinstance(response_data.get("documents"), list):
+            return list(response_data["documents"])
+    raise RetrievalCommandError(
+        f"{source_description} answer must be a JSON list, or an object with "
+        "'document_identifiers' or 'documents'"
+    )
+
+
 def build_command_retrieval_path(command_text: str, timeout_seconds: float = 30.0):
     """Create a retrieval path that shells out to ``command_text`` per probe."""
     command_parts = shlex.split(command_text)
@@ -59,16 +80,6 @@ def build_command_retrieval_path(command_text: str, timeout_seconds: float = 30.
             raise RetrievalCommandError(
                 "retrieval command did not answer with JSON on stdout"
             ) from None
-        if isinstance(response_data, list):
-            return list(response_data)
-        if isinstance(response_data, dict):
-            if isinstance(response_data.get("document_identifiers"), list):
-                return list(response_data["document_identifiers"])
-            if isinstance(response_data.get("documents"), list):
-                return list(response_data["documents"])
-        raise RetrievalCommandError(
-            "retrieval command answer must be a JSON list, or an object with "
-            "'document_identifiers' or 'documents'"
-        )
+        return parse_retrieval_response_data(response_data, "retrieval command")
 
     return retrieve_with_command

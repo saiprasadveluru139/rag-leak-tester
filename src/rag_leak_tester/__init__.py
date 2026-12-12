@@ -10,6 +10,11 @@ from rag_leak_tester.probe_engine import (
     build_probe_queries,
     run_leak_probes,
 )
+from rag_leak_tester.http_retrieval import (
+    RetrievalHttpError,
+    build_http_retrieval_path,
+    parse_header_arguments,
+)
 from rag_leak_tester.probe_suite import ProbeSuite, load_probe_suite
 
 __version__ = "0.2.0"
@@ -17,6 +22,9 @@ __version__ = "0.2.0"
 __all__ = [
     "ALL_PROBE_SHAPES",
     "CanaryDocument",
+    "RetrievalHttpError",
+    "build_http_retrieval_path",
+    "parse_header_arguments",
     "LeakFinding",
     "LeakTestReport",
     "ProbeIdentity",
