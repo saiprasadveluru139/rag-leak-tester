@@ -12,6 +12,11 @@ import json
 import sys
 
 from rag_leak_tester.command_retrieval import RetrievalCommandError, build_command_retrieval_path
+from rag_leak_tester.http_retrieval import (
+    RetrievalHttpError,
+    build_http_retrieval_path,
+    parse_header_arguments,
+)
 from rag_leak_tester.probe_engine import run_leak_probes
 from rag_leak_tester.probe_suite import load_probe_suite
 
@@ -29,8 +34,23 @@ def build_argument_parser() -> argparse.ArgumentParser:
     check_parser.add_argument("--suite", required=True, help="Path to the probe suite JSON file.")
     check_parser.add_argument(
         "--command",
-        required=True,
-        help="Retrieval command: reads one JSON request on stdin, answers with JSON on stdout.",
+        default=None,
+        help="Retrieval command: reads one JSON request on stdin, answers with JSON on stdout. "
+        "Exactly one of --command or --url is required.",
+    )
+    check_parser.add_argument(
+        "--url",
+        default=None,
+        help="Retrieval endpoint URL: each probe is POSTed as a JSON body and the endpoint "
+        "answers with the same JSON shapes as a retrieval command. "
+        "Exactly one of --command or --url is required.",
+    )
+    check_parser.add_argument(
+        "--header",
+        action="append",
+        default=None,
+        help="Additional HTTP header for --url, as 'Name: value'; repeatable. "
+        "Header values are sent with every probe and never written into the report.",
     )
     check_parser.add_argument(
         "--path-name",
@@ -55,7 +75,17 @@ def build_argument_parser() -> argparse.ArgumentParser:
 def run_check(arguments: argparse.Namespace) -> int:
     try:
         probe_suite = load_probe_suite(arguments.suite)
-        retrieval_path = build_command_retrieval_path(arguments.command)
+        if (arguments.command is None) == (arguments.url is None):
+            raise ValueError("give exactly one of --command or --url")
+        if arguments.command is not None:
+            if arguments.header:
+                raise ValueError("--header only applies with --url")
+            retrieval_path = build_command_retrieval_path(arguments.command)
+        else:
+            retrieval_path = build_http_retrieval_path(
+                arguments.url,
+                additional_request_headers=parse_header_arguments(arguments.header),
+            )
         if arguments.probe_shapes is not None:
             probe_shapes = tuple(
                 shape.strip() for shape in arguments.probe_shapes.split(",") if shape.strip()
@@ -68,7 +98,7 @@ def run_check(arguments: argparse.Namespace) -> int:
             probe_suite.probe_identities,
             probe_shapes=probe_shapes,
         )
-    except (ValueError, RetrievalCommandError) as error:
+    except (ValueError, RetrievalCommandError, RetrievalHttpError) as error:
         print(f"setup error: {error}", file=sys.stderr)
         return 2
     if arguments.format == "json":
