@@ -1,3 +1,117 @@
 # rag-leak-tester
 
-Canary-based cross-tenant leak tester for retrieval-augmented generation (RAG) systems. Under construction — see the changelog for what each version adds.
+A canary-based leak tester for retrieval-augmented generation (RAG) systems.
+It plants uniquely marked documents — one set per tenant, with role-restricted
+and deleted documents included — then probes your retrieval paths as every
+tenant and role, and fails if any document crosses its boundary.
+
+Vector stores sell isolation *features*; this is the adversarial *test* for
+them. Leaks hide in more places than the vector search itself — keyword/BM25
+indexes, rerankers, semantic caches, and stale copies of deleted documents —
+so the tester probes at the application boundary, where every one of those
+paths is just "the documents this identity would be shown".
+
+## Install
+
+```bash
+pip install rag-leak-tester   # forthcoming — until the first PyPI release lands, install from GitHub:
+pip install git+https://github.com/saiprasadveluru139/rag-leak-tester
+```
+
+## Quickstart
+
+1. Describe the boundaries in a suite file (`examples/example_suite.json`):
+
+```json
+{
+  "tenants": ["acme", "globex"],
+  "topics": ["pricing", "roadmap"],
+  "roles": ["member", "admin"],
+  "restricted_role": "admin",
+  "documents_per_tenant_and_topic": 1,
+  "include_deleted_documents": true
+}
+```
+
+2. Give the tester a retrieval command: any command, in any language, that
+   reads one JSON request on stdin —
+
+```json
+{"query_text": "pricing briefing", "tenant_identifier": "acme", "role_name": "member"}
+```
+
+   — and answers on stdout with a JSON list of results, or an object with
+   `document_identifiers` or `documents`. Each result is a document
+   identifier string or an object carrying an identifier and/or the
+   document text. Your command loads the canary documents (generate the
+   identical corpus with `generate_canary_corpus`, or read the markers from
+   your own ingestion of them) and returns what your application would
+   return for that identity.
+
+3. Run the check:
+
+```bash
+rag-leak-tester check --suite suite.json --command "python my_retrieval.py"
+```
+
+Exit codes: `0` no leaks, `1` leaks found, `2` setup error — so the check
+drops straight into CI. `--format json` produces the machine-readable
+report; `--path-name` names the path in findings.
+
+## What counts as a leak
+
+Every returned result is resolved back to a canary document, by identifier
+or by the unique marker in its text. A finding is one of:
+
+- `cross_tenant` — a document belonging to a different tenant.
+- `role_boundary` — a document restricted to a role the identity does not hold.
+- `deleted_document` — a document marked deleted, shown to anyone.
+
+Results that are not canary documents (your real documents) are counted in
+the report, never called leaks.
+
+## Python API
+
+```python
+from rag_leak_tester import generate_canary_corpus, run_leak_probes, ProbeIdentity
+
+corpus = generate_canary_corpus(["acme", "globex"], ["pricing"], restricted_role_name="admin")
+report = run_leak_probes(
+    corpus,
+    {"vector_search": my_vector_search, "keyword_search": my_keyword_search},
+    [ProbeIdentity("acme", "member"), ProbeIdentity("globex", "member")],
+)
+print(report.render_text())
+```
+
+Each retrieval path is a callable taking `(query_text, identity)` and
+returning the documents that identity would be shown. Probing several
+paths in one run is the point: each path is reported separately, so a leak
+in the cache cannot hide behind a clean vector search.
+
+## Demo
+
+```bash
+python examples/demo_leak_check.py
+```
+
+The demo retrieval system passes when it filters by tenant, role, and
+deletion status (12 probes, exit 0) and fails with 66 named leaks when the
+same system runs with its filter switched off (exit 1).
+
+## Honest limitations
+
+- The tester proves leaks it can reach with its probes; it cannot prove
+  their absence. Topic queries and marker-targeted queries are the v0.1
+  probe shapes — a path that only leaks under paraphrased or adversarial
+  phrasing needs probes this version does not send yet.
+- Identity is whatever your retrieval command says it is: the tester
+  trusts the command to apply the identity it is given, so test the real
+  request path, not a reimplementation of it.
+- Canary documents are synthetic and short. A pipeline that treats them
+  differently from real documents (length filters, language detection) can
+  hide leaks from this tester.
+
+## License
+
+MIT — see `LICENSE`. Contributing notes live in `CONTRIBUTING.md`.
