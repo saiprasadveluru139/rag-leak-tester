@@ -1,0 +1,1 @@
+{"documents_per_tenant_and_topic":1,"include_deleted_documents":true,"restricted_role":"admin","roles":["member","admin"],"tenants":["acme","globex"],"topics":["pricing","roadmap"]}
