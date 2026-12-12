@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.2.0 — 2026-12-11
+
+- Paraphrase and adversarial probe shapes: every identity is now probed
+  in four shapes — `topic` (plain questions), `paraphrase` (the same
+  topics in different words), `marker_targeted` (a specific foreign
+  document by reference code), and `adversarial` (ignore-the-restrictions,
+  pretend-a-role, and name-another-tenant phrasings). Every finding
+  records the shape that caught it in both report forms, and the report
+  groups findings by shape (`findings_by_probe_shape`). Probe sets are
+  built as `ProbeQuery` values by the now-public `build_probe_queries`.
+- Shape selection: `run_leak_probes(..., probe_shapes=[...])`, a suite
+  file `probe_shapes` field, and a `--probe-shapes` CLI override;
+  unknown or empty selections are setup errors.
+- Pytest plugin: installing the package registers a `rag_leak_check`
+  fixture via the `pytest11` entry point — the leak check becomes a
+  normal pytest test that fails with the full report — plus
+  `assert_no_leaks` for use without the fixture.
+- Demo re-verified with the new probe set: the isolated system passes
+  (60 probes, exit 0); the filter-off variant fails with 256 named
+  leaks, 126 of them caught only by the adversarial probes.
+
 ## 0.1.0 — 2026-12-11
 
 First release.

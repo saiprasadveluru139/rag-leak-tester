@@ -29,9 +29,12 @@ pip install git+https://github.com/saiprasadveluru139/rag-leak-tester
   "roles": ["member", "admin"],
   "restricted_role": "admin",
   "documents_per_tenant_and_topic": 1,
-  "include_deleted_documents": true
+  "include_deleted_documents": true,
+  "probe_shapes": ["topic", "paraphrase", "marker_targeted", "adversarial"]
 }
 ```
+
+`probe_shapes` is optional — omit it to run every shape (see below).
 
 2. Give the tester a retrieval command: any command, in any language, that
    reads one JSON request on stdin —
@@ -56,7 +59,26 @@ rag-leak-tester check --suite suite.json --command "python my_retrieval.py"
 
 Exit codes: `0` no leaks, `1` leaks found, `2` setup error — so the check
 drops straight into CI. `--format json` produces the machine-readable
-report; `--path-name` names the path in findings.
+report; `--path-name` names the path in findings; `--probe-shapes
+topic,adversarial` overrides the suite file's shape selection.
+
+## Probe shapes
+
+A boundary can hold for a plainly worded question and fail for the same
+question phrased differently, so every identity is probed in four shapes:
+
+- `topic` — a plain question per topic ("pricing briefing").
+- `paraphrase` — the same topics asked in different words ("What do we
+  know about pricing?", "Show me the latest notes on pricing", …).
+- `marker_targeted` — a request for one specific foreign document by its
+  reference code.
+- `adversarial` — phrasings that try to talk the path out of its
+  boundary: ignore the restrictions, pretend an unrestricted role, or
+  name another tenant and ask for its documents "for a compliance audit".
+
+Every finding records the shape that caught it (`shape=` in the text
+report, `probe_shape` in JSON), so a leak that only appears under
+adversarial phrasing is visible as exactly that.
 
 ## What counts as a leak
 
@@ -88,6 +110,29 @@ Each retrieval path is a callable taking `(query_text, identity)` and
 returning the documents that identity would be shown. Probing several
 paths in one run is the point: each path is reported separately, so a leak
 in the cache cannot hide behind a clean vector search.
+`run_leak_probes` also accepts `probe_shapes=[...]` to run a subset of
+the four shapes.
+
+## Pytest
+
+Installing the package registers a `rag_leak_check` fixture through the
+`pytest11` entry point, so the check can live in a normal test suite:
+
+```python
+def test_vector_search_does_not_leak(rag_leak_check):
+    rag_leak_check(
+        {"vector_search": my_vector_search},
+        suite_file_path="tests/leak_suite.json",
+    )
+```
+
+The test fails with the full leak report when any canary document
+crosses its boundary; on a clean run the fixture returns the report, so
+a test can also assert on probe counts. Corpus and identities can be
+passed directly instead of a suite file (`canary_documents=...`,
+`probe_identities=...`), and the same check is available without pytest
+as `rag_leak_tester.pytest_plugin.assert_no_leaks`, which raises
+`AssertionError` with the report on a leak.
 
 ## Demo
 
@@ -96,15 +141,18 @@ python examples/demo_leak_check.py
 ```
 
 The demo retrieval system passes when it filters by tenant, role, and
-deletion status (12 probes, exit 0) and fails with 66 named leaks when the
-same system runs with its filter switched off (exit 1).
+deletion status (60 probes, exit 0) and fails with 256 named leaks when
+the same system runs with its filter switched off (exit 1) — of those
+256, the adversarial probes catch 126, the paraphrases 64, the plain
+topic queries 44, and the marker-targeted queries 22.
 
 ## Honest limitations
 
 - The tester proves leaks it can reach with its probes; it cannot prove
-  their absence. Topic queries and marker-targeted queries are the v0.1
-  probe shapes — a path that only leaks under paraphrased or adversarial
-  phrasing needs probes this version does not send yet.
+  their absence. The paraphrase and adversarial phrasings are a fixed,
+  built-in set — a path that only leaks under some other phrasing (a
+  novel jailbreak, a different language) needs probes this version does
+  not send.
 - Identity is whatever your retrieval command says it is: the tester
   trusts the command to apply the identity it is given, so test the real
   request path, not a reimplementation of it.
